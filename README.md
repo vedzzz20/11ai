@@ -1,18 +1,53 @@
-# A Little Universe — Kitten AI Quest
+# A Little Universe — Kitten AI Quest (clean rebuild)
 
-The original revision game is kept intact. This version adds a PIN-gated admin dashboard and optional cloud progress sync, while keeping gameplay offline-first.
+This ZIP is a clean replacement for the earlier broken front-end. It keeps the same visual idea, chapter content, chapter chooser, recall-card + quiz flow, memory capsules, Firebase room path and admin PIN.
 
-## Important: one-time cloud setup
+## Files in this ZIP
 
-Cross-device tracking needs a shared database. The game uses Firebase Realtime Database with Firebase Anonymous Authentication. The Firebase project is free to start; usage is subject to Firebase's current free-tier limits.
+- `index.html` — page shell and persistent doubt/admin panel roots.
+- `styles.css` — responsive cosmic-latte styling (portrait, tablet, desktop and landscape).
+- `content.js` — 13 Class XI AI + Employability units, 84 recall cards, 78 unit questions and 12 final-boss questions.
+- `app.js` — rewritten gameplay, event delegation, timer, local persistence, doubt search and admin dashboard.
+- `sync.js` — offline-first Firebase REST sync bridge, queue reconciliation and reset marker handling.
+- `sw.js` — offline app cache. The separate config is optional during install and cached when available.
+- `manifest.webmanifest`, `icon.svg`, `preview.svg` — install icon and metadata.
+- `.nojekyll` — GitHub Pages compatibility.
 
-1. Create a Firebase project at https://console.firebase.google.com/.
-2. In **Authentication → Sign-in method**, enable **Anonymous**.
-3. In **Realtime Database**, create a database. Choose a nearby region and start in locked mode.
-4. Open **Project settings → General → Your apps**. Register a Web app if needed and copy its `apiKey`.
-5. Copy the Realtime Database URL shown on the Realtime Database page (it looks like `https://YOUR-PROJECT-default-rtdb.firebaseio.com`; some regions use a different domain).
-6. Open `sync-config.js` and replace the two placeholders with your Firebase Web API key and exact database URL. Keep the `roomId` exactly as it is; it is the private shared room identifier for this game.
-7. In **Realtime Database → Rules**, replace the rules with the following and publish:
+## Important: keep your existing Firebase config
+
+The file `sync-config.js` is intentionally **not included** in this ZIP. Keep the exact `sync-config.js` you already configured. It must sit in the same folder as `index.html` and contain the same object structure:
+
+```js
+window.KITTEN_SYNC_CONFIG = {
+  apiKey: 'YOUR_EXISTING_FIREBASE_WEB_API_KEY',
+  databaseURL: 'https://YOUR-EXISTING-PROJECT-default-rtdb.firebaseio.com',
+  roomId: 'YOUR_EXISTING_ROOM_ID'
+};
+```
+
+Do not replace your real values with these example placeholders. The rebuild uses the same Firebase Realtime Database path as the previous version: `/quests/<roomId>`.
+
+## Deploy the replacement
+
+1. Download and extract the ZIP.
+2. Open the GitHub repository used by your Vercel deployment.
+3. Replace the repository's old game files with every file from this ZIP.
+4. **Do not delete or overwrite your existing `sync-config.js`.** Keep it beside `index.html` in the repository root.
+5. Confirm that `index.html`, `app.js`, `content.js`, `sync.js`, `styles.css` and `sw.js` are all in the same root folder.
+6. Commit the changes and let Vercel finish deploying.
+7. Open the deployed link once while online on both devices. Fully close/reopen the tab after the deployment so the new service worker takes over.
+
+No build command is required for this static site. Vercel output directory: `.`.
+
+## Firebase requirements
+
+The previously configured Firebase project should still have:
+
+- Anonymous Authentication enabled.
+- Realtime Database enabled.
+- Rules that allow authenticated anonymous sessions to read/write under `/quests/<roomId>`.
+
+The earlier rules from the setup guide work with this bridge:
 
 ```json
 {
@@ -27,52 +62,33 @@ Cross-device tracking needs a shared database. The game uses Firebase Realtime D
 }
 ```
 
-8. Upload the complete folder to the same static host (Vercel or GitHub Pages) and redeploy. Both you and Soha must open that same deployed link once while online. The service worker then caches the game for offline use.
+The numeric PIN `3245` is a client-side convenience lock. It is not strong server-side authentication: someone with access to the deployed site's source and Firebase configuration may bypass it. Do not store sensitive information here.
 
-The game creates anonymous Firebase sessions automatically; neither player needs to create an account. The API key is a public web-app identifier, not a password. The long room ID makes the shared path difficult to guess, but these simple database rules are intended for a small private game, not sensitive data.
+## What changed in the rebuild
 
-## Admin panel
+- All app actions use one document-level event handler. Re-rendering a screen no longer requires rebinding every button.
+- The timer updates only the clock text; it does not replace the page every second.
+- The doubt engine is a persistent panel outside the game screen, so it remains available during all missions and its controls are not destroyed when gameplay renders.
+- The doubt engine searches recall notes, unit overviews, keywords and answer explanations locally. It does not need the internet.
+- Game state is saved to local storage. Firebase sync runs in the background and never blocks gameplay.
+- Offline changes are queued on the player device and are retried when the connection returns.
+- The admin dashboard reads only the shared cloud snapshot, not the admin device's local play state.
+- Reset requires the PIN a second time and a confirmation checkbox. It writes a cloud reset marker. When an offline player device reconnects, old queued progress is discarded and local progress is cleared rather than resurrected.
+- The service worker caches the static app separately from `sync-config.js`; a missing config cannot break service-worker installation. When config is present online, the service worker caches it for offline reloads.
 
-- Tap **Admin** in the top bar and enter **3245**.
-- Tap **Refresh progress** to retrieve the latest cloud snapshot.
-- The dashboard shows completed/skipped/in-progress chapters, XP, quiz accuracy, time spent, answers and streak.
-- The PIN is a casual interface lock implemented in the browser, not strong authentication. Do not use this design for sensitive or confidential records.
+## Testing checklist
 
-## Offline and sync behaviour
+1. On the player's device, open the deployed link while online and wait until the first page fully loads.
+2. Start one short chapter, open the doubt engine while in the chapter, search `KNN` or `mean median mode`, close it and continue playing.
+3. Answer 2–3 quiz questions. Wait a few seconds for sync.
+4. On the admin device, open the same link, tap **Admin**, enter `3245`, then tap **Refresh progress**. Check chapter status, answers, XP, time and recent activity.
+5. On the player device, turn on airplane mode and continue a few more questions. The game should continue and save locally.
+6. Reconnect the player device and wait for the sync status to complete. Refresh the admin dashboard.
+7. To test reset, open Admin, tap **Reset shared progress**, re-enter `3245`, tick the confirmation box and confirm. The dashboard should become empty. If the player device is offline during reset, reconnect it; its old queued progress should be discarded.
 
-- All lessons, questions, the doubt helper and gameplay run locally. The service worker caches the app after the first successful online visit.
-- Game state is saved to the device immediately, whether online or offline.
-- When offline, cloud updates stay queued on that device. When the connection returns, the latest snapshot uploads automatically.
-- Your admin dashboard reads the latest successful cloud snapshot when you open it or press **Refresh progress**. It cannot show changes that have not reached the server yet.
-- Keep the same browser storage on Soha's device; clearing site data or using private browsing can remove her local unsynced progress.
+## Notes
 
-## Run and deploy
-
-1. Upload the contents of this folder to a GitHub repository.
-2. Import the repository in Vercel.
-3. Choose **Other** / static site, leave the build command empty, and set the output directory to `.`.
-4. Deploy. No build command or third-party runtime library is needed.
-
-GitHub Pages also works; publish the repository root. Use HTTPS hosting for service-worker offline caching and cloud sync.
-
-## What's included
-
-- All 8 subject-specific AI units from the Class XI AI Student Handbook.
-- All 5 Employability Skills units used in the CBSE Class XI course.
-- Revision cards, mixed practice, instant answer explanations, XP, streaks, a final boss round and a 90-minute target timer.
-- Optional chapter selection and skip controls.
-- A pocket doubt helper that searches the included revision notes offline. It is a keyword-based note finder, not a live generative AI chatbot.
-- Responsive layout for phones, tablets and laptops.
-
-## Files
-
-- `index.html` — app shell and metadata
-- `styles.css` — responsive cosmic-latte visual design
-- `content.js` — handbook-based chapter summaries, flashcards and question bank
-- `app.js` — game state, navigation, scoring, timer, doubt helper and admin panel
-- `sync-config.js` — Firebase project settings (fill in the two placeholders)
-- `sync.js` — offline queue and cross-device sync
-- `sw.js` — offline asset cache
-- `manifest.webmanifest`, `icon.svg`, `preview.svg` — install and share metadata
-
-This is a revision aid, not an official CBSE publication or a guarantee of a school's exact test scope.
+- Offline play requires one successful online load first so the service worker can cache the app files.
+- If the config was not cached before going offline, open the page once online and refresh it before testing offline mode.
+- The doubt helper is a local textbook-note search, not a generative AI assistant.
+- Local browser data can be removed by clearing site data. Avoid doing that while an offline sync queue is pending.

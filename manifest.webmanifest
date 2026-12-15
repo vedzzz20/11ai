@@ -1,13 +1,13 @@
 {
   "name": "A Little Universe — Kitten AI Quest",
   "short_name": "Kitten AI Quest",
-  "description": "A playful, offline-ready Class XI Artificial Intelligence revision quest.",
+  "description": "An offline-ready Class XI AI revision quest.",
   "start_url": "./",
   "scope": "./",
   "display": "standalone",
   "orientation": "any",
-  "background_color": "#f4eee2",
-  "theme_color": "#f4eee2",
+  "background_color": "#f4eee4",
+  "theme_color": "#f4eee4",
   "icons": [
     { "src": "./icon.svg", "sizes": "any", "type": "image/svg+xml", "purpose": "any maskable" }
   ]
