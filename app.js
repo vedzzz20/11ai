@@ -588,31 +588,12 @@
   }
 
   async function refreshAdminProgress() {
-    if (!window.KITTEN_SYNC?.configured) {
-      adminRemoteMessage = 'Cloud sync is not configured yet. Add the Firebase details from README.md.';
-      render();
-      return;
-    }
-    adminRemoteBusy = true;
-    adminRemoteMessage = 'Checking for the latest progress…';
-    render();
-    try {
-      const result = await window.KITTEN_SYNC.getProgress();
-      adminRemote = result?.snapshot || null;
-      adminRemoteMessage = adminRemote
-        ? `Last synced ${new Date(result.updatedAt || Date.now()).toLocaleString()}.`
-        : 'No progress has arrived yet. Ask Soha to open the game while online.';
-    } catch (_) {
-      adminRemoteMessage = 'Could not reach the cloud right now. Try again when online.';
-    } finally {
-      adminRemoteBusy = false;
-      if (adminOpen && adminUnlocked) render();
-    }
+    await loadAdminProgress();
   }
 
   function renderAdminPanel() {
     if (!adminOpen) return '';
-    const remote = adminRemote;
+    const remote = adminRemoteState;
     const progress = remote || state;
     const completedIds = Array.isArray(progress.completedIds) ? progress.completedIds : [];
     const skippedIds = Array.isArray(progress.skippedIds) ? progress.skippedIds : [];
@@ -641,8 +622,8 @@
             const status = done ? 'Completed' : skip ? 'Skipped' : active ? 'In progress' : 'Not started';
             return `<div><span class="admin-status ${done ? 'is-done' : skip ? 'is-skipped' : active ? 'is-active' : ''}"></span><span>${escapeHTML(m.title)}</span><small>${status}</small></div>`;
           }).join('')}</div></div>
-          <div class="admin-section admin-extra"><h3>Session details</h3><p>Questions answered: <b>${answered}</b> · Correct: <b>${correct}</b></p><p>Skipped chapters: <b>${skipped}</b> · Best streak: <b>${Number(progress.bestStreak) || 0}</b></p><p>Current mission: <b>${current ? escapeHTML(current.title) : 'Not in a mission'}</b></p><p>Sync: <b>${escapeHTML(adminRemoteMessage)}</b></p></div>
-          <div class="admin-actions"><button class="secondary-button" type="button" data-action="admin-refresh" ${adminRemoteBusy ? 'disabled' : ''}>${adminRemoteBusy ? 'Refreshing…' : 'Refresh progress ↻'}</button><button class="secondary-button admin-logout" type="button" data-action="admin-logout">Lock admin panel</button></div>
+          <div class="admin-section admin-extra"><h3>Session details</h3><p>Questions answered: <b>${answered}</b> · Correct: <b>${correct}</b></p><p>Skipped chapters: <b>${skipped}</b> · Best streak: <b>${Number(progress.bestStreak) || 0}</b></p><p>Current mission: <b>${current ? escapeHTML(current.title) : 'Not in a mission'}</b></p><p>Sync: <b>${escapeHTML(adminSyncMessage)}</b></p></div>
+          <div class="admin-actions"><button class="secondary-button" type="button" data-action="admin-refresh" >Refresh progress ↻</button><button class="secondary-button admin-logout" type="button" data-action="admin-logout">Lock admin panel</button></div>
           <div class="admin-notice"><b>Offline behaviour:</b> gameplay and progress saving continue offline. Updates queue on her device and upload automatically when internet returns. This dashboard shows the latest successful cloud sync.</div>
         ` : `
           <p class="admin-subtitle">Enter your numeric PIN to open the progress dashboard.</p>
